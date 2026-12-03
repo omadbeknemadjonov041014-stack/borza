@@ -37,16 +37,20 @@ CH = {}
 async def setup_channels():
     for handle, name in CHANNELS:
         chat = await bot.get_chat(handle)
+        # eski linkni bekor qilamiz
         row = db.execute("SELECT link FROM links WHERE chat_id=?", (chat.id,)).fetchone()
         if row:
-            link = row[0]
-        else:
-            inv = await bot.create_chat_invite_link(
-                chat.id, name="bot", creates_join_request=True)
-            link = inv.invite_link
-            db.execute("INSERT INTO links VALUES (?, ?)", (chat.id, link))
-            db.commit()
-        CH[chat.id] = (name, link)
+            try:
+                await bot.revoke_chat_invite_link(chat.id, row[0])
+            except Exception:
+                pass
+        # har safar YANGI, so'rov bilan keladigan link yaratamiz
+        inv = await bot.create_chat_invite_link(
+            chat.id, name="bot-so'rov", creates_join_request=True)
+        print("Yangi link:", inv.creates_join_request)
+        db.execute("INSERT OR REPLACE INTO links VALUES (?, ?)", (chat.id, inv.invite_link))
+        db.commit()
+        CH[chat.id] = (name, inv.invite_link)
 
 
 async def missing_channels(user_id: int):
